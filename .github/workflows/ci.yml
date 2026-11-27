@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax-check server sources
+        run: |
+          node --check src/server.js
+          node --check src/rooms.js
+          node --check src/recordings.js
+          node --check src/store.js
+
+      - name: Run tests
+        run: npm test
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: backend-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f backend/Dockerfile -t gesture-synth-backend:ci .
+
+      # To also push the image, add a DOCKERHUB_TOKEN (or GHCR) secret and
+      # uncomment the login + push steps below.
+      # - name: Log in to Docker Hub
+      #   uses: docker/login-action@v3
+      #   with:
+      #     username: ${{ secrets.DOCKERHUB_USERNAME }}
+      #     password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # - name: Push image
+      #   run: |
+      #     docker tag gesture-synth-backend:ci ${{ secrets.DOCKERHUB_USERNAME }}/gesture-synth-backend:latest
+      #     docker push ${{ secrets.DOCKERHUB_USERNAME }}/gesture-synth-backend:latest

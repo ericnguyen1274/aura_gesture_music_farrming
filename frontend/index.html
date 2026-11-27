@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aura — Gesture Synth</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="app">
+  <video id="cam" autoplay playsinline muted></video>
+  <canvas id="stage"></canvas>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <span class="mark">AURA</span>
+      <span class="sub">gesture synth</span>
+    </div>
+    <div class="status-pills">
+      <div class="pill"><span class="dot" id="dotCam"></span><span id="camLabel">cam</span></div>
+      <div class="pill"><span class="dot" id="dotHand"></span><span id="handLabel">hand</span></div>
+      <div class="pill"><span class="dot" id="dotAudio"></span><span id="audioLabel">audio</span></div>
+      <div class="pill"><span class="dot" id="dotServer"></span><span id="serverLabel">api</span></div>
+    </div>
+  </div>
+
+  <div class="readout">
+    <div class="note" id="noteReadout" style="color:var(--accent);">—</div>
+    <div class="tone" id="toneReadout">TONE 0% · CUTOFF —Hz</div>
+  </div>
+
+  <canvas class="legend" id="legend" width="96" height="96"></canvas>
+  <div class="mode-note" id="modeNote"></div>
+  <div class="roompill" id="roomPill">
+    <div class="code" id="roomCodeLabel">—</div>
+    <div class="plist" id="playerList"></div>
+  </div>
+
+  <div class="gate" id="gate">
+    <div class="mark">AURA</div>
+    <p>A gesture-controlled synthesizer. Real hand tracking reads your fingers — pinch thumb and index to play, move your hand for pitch and tone. No hand? Drag on screen instead.</p>
+    <div class="start-btn" id="startBtn" role="button" tabindex="0" aria-label="Start Aura">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </div>
+    <p class="vi">Vẫy tay trước camera để chơi nhạc — không có camera thì kéo trên màn hình.</p>
+  </div>
+
+  <div class="dock" id="dock" style="display:none;">
+    <div class="grp">
+      <button class="iconbtn" id="modeToggle" title="Switch between camera and touch pad">✋ Camera</button>
+    </div>
+    <div class="divider"></div>
+    <div class="grp">
+      <button class="iconbtn rec" id="loopBtn"><span class="recdot"></span><span id="loopLabel">Loop</span></button>
+      <button class="iconbtn" id="loopClear" style="display:none;">✕ Clear loop</button>
+    </div>
+    <div class="divider"></div>
+    <div class="grp">
+      <label class="tiny" for="scaleSel">Scale</label>
+      <select id="scaleSel">
+        <option value="chromatic">Chromatic</option>
+        <option value="major" selected>Major</option>
+        <option value="minor">Minor</option>
+        <option value="pentatonic">Pentatonic</option>
+        <option value="blues">Blues</option>
+        <option value="wholetone">Whole tone</option>
+      </select>
+    </div>
+    <div class="grp">
+      <label class="tiny" for="rootSel">Root</label>
+      <select id="rootSel"></select>
+    </div>
+    <div class="grp">
+      <label class="tiny" for="octSel">Range</label>
+      <select id="octSel">
+        <option value="2">2 oct</option>
+        <option value="3" selected>3 oct</option>
+        <option value="4">4 oct</option>
+      </select>
+    </div>
+    <div class="grp">
+      <label class="tiny" for="waveSel">Wave</label>
+      <select id="waveSel">
+        <option value="sine" selected>Sine</option>
+        <option value="triangle">Triangle</option>
+        <option value="sawtooth">Sawtooth</option>
+        <option value="square">Square</option>
+      </select>
+    </div>
+    <div class="divider"></div>
+    <div class="grp">
+      <label class="tiny">Verb</label>
+      <input type="range" id="reverbSlider" min="0" max="100" value="25">
+    </div>
+    <div class="grp">
+      <button class="iconbtn toggle" id="delayToggle">Echo</button>
+    </div>
+    <div class="grp">
+      <button class="iconbtn toggle" id="quantToggle">Arp</button>
+      <input type="number" class="numinput" id="bpmInput" min="60" max="200" value="100">
+    </div>
+    <div class="divider"></div>
+    <div class="grp">
+      <button class="iconbtn" id="muteBtn">🔊</button>
+      <input type="range" id="volSlider" min="0" max="100" value="75">
+    </div>
+    <div class="grp">
+      <button class="iconbtn" id="shotBtn" title="Save a snapshot">📸</button>
+    </div>
+    <div class="divider"></div>
+    <div class="grp">
+      <button class="iconbtn rec" id="sessionRecBtn"><span class="recdot"></span><span id="sessionRecLabel">Record audio</span></button>
+    </div>
+    <div class="grp">
+      <button class="iconbtn toggle" id="jamBtn">🌐 Jam</button>
+    </div>
+    <div class="grp">
+      <button class="iconbtn" id="sessionsBtn">📼 Sessions</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="jamModal">
+    <div class="modal">
+      <button class="close" id="jamClose">✕ close</button>
+      <h2>Jam together</h2>
+      <p class="hint">Real-time over WebSocket — everyone hears and sees each other's notes live. Share the room code with friends.</p>
+      <input id="jamName" placeholder="Your name" maxlength="16">
+      <input id="jamCode" placeholder="ROOM CODE" maxlength="5">
+      <div class="row">
+        <button class="primary" id="jamJoinBtn">Join room</button>
+        <button class="secondary" id="jamCreateBtn">Create new</button>
+      </div>
+      <p class="warn" id="jamWarn" style="display:none;"></p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="recModal">
+    <div class="modal">
+      <button class="close" id="recClose">✕ close</button>
+      <h2>Save recording</h2>
+      <p class="hint" id="recMeta">—</p>
+      <audio id="recPreview" controls style="width:100%;"></audio>
+      <input id="recName" placeholder="Name this session" maxlength="60">
+      <div class="row">
+        <button class="secondary" id="recDownloadBtn">Download</button>
+        <button class="primary" id="recUploadBtn">Save to cloud</button>
+      </div>
+      <p class="warn" id="recWarn" style="display:none;"></p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="sessionsModal">
+    <div class="modal wide">
+      <button class="close" id="sessionsClose">✕ close</button>
+      <h2>Saved sessions</h2>
+      <div id="sessionsList" class="sessions-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/15.5.27/Tone.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
